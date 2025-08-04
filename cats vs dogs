@@ -1,0 +1,76 @@
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+from PIL import Image
+from sklearn.model_selection import train_test_split
+from sklearn.svm import SVC
+from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+import warnings
+warnings.filterwarnings('ignore')
+
+  
+  def load_images_from_labeled_folders(base_dir, image_size=(64, 64), max_images_per_class=1000):
+    """
+    Assumes two folders inside base_dir: 'cats' and 'dogs'.
+    Returns flattened grayscale image arrays and binary labels.
+    """
+    X, y = [], []
+
+    for label_name, label in [('cats', 0), ('dogs', 1)]:
+        class_dir = os.path.join(base_dir, label_name)
+        count = 0
+
+        if not os.path.isdir(class_dir):
+            print(f"Directory not found: {class_dir}")
+            continue
+
+        for filename in os.listdir(class_dir):
+            if filename.lower().endswith('.jpg'):
+                file_path = os.path.join(class_dir, filename)
+                try:
+                    with Image.open(file_path).convert("L") as img:
+                        img = img.resize(image_size)
+                        img_array = np.array(img).flatten()
+                        X.append(img_array)
+                        y.append(label)
+                        count += 1
+                except Exception as e:
+                    print(f"Failed to process image {file_path}: {e}")
+
+                if count >= max_images_per_class:
+                    break
+
+        print(f"Loaded {count} images from '{label_name}' folder.")
+
+    return np.array(X), np.array(y)
+
+  
+data_dir = r'C:\Users\balas\OneDrive\Desktop\internship 1\skillcraft 3\train'
+
+X, y = load_images_from_labeled_folders(data_dir, image_size=(64, 64), max_images_per_class=1000)
+
+print(f"Shape of X: {X.shape}")
+print(f"Label distribution — Cats: {(y==0).sum()}, Dogs: {(y==1).sum()}")
+
+
+X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+
+print(f"Training samples: {X_train.shape[0]}")
+print(f"Validation samples: {X_val.shape[0]}")
+
+
+svm_pipeline = Pipeline([('scaler', StandardScaler()),('svm', SVC(kernel='linear', probability=True))])
+
+svm_pipeline.fit(X_train, y_train)
+print("SVM training complete.")
+
+
+y_pred = svm_pipeline.predict(X_val)
+
+print("Classification Report:")
+print(classification_report(y_val, y_pred, target_names=["Cat", "Dog"]))
+
+print("Confusion Matrix:")
+print(confusion_matrix(y_val, y_pred))
